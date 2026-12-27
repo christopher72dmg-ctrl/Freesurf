@@ -23,6 +23,38 @@ public class MainActivity extends Activity {
     JSONArray sites;
     volatile boolean blocking = true;
     String engine;
+    String searchScript;
+    boolean resultsUrl(String url){
+        if(url==null || !"FreeSurf".equals(engine))return false;
+        Uri u=Uri.parse(url);
+        return "https".equals(u.getScheme()) && "html.duckduckgo.com".equals(u.getHost())
+            && "/html/".equals(u.getPath());
+    }
+    Set<String> hidden(){
+        return new TreeSet<>(prefs.getStringSet("hidden",Collections.emptySet()));
+    }
+    void manageHidden(){
+        String[] hosts=hidden().toArray(new String[0]);
+        if(hosts.length==0){say("Use Hide under a FreeSurf result to exclude a site");return;}
+        new AlertDialog.Builder(this).setTitle("Tap a site to restore it")
+            .setItems(hosts,(d,i)->{
+                Set<String> list=hidden();
+                list.remove(hosts[i]);
+                prefs.edit().putStringSet("hidden",list).apply();
+                say("Restored "+hosts[i]);
+            }).show();
+    }
+    void exclude(WebView view,String host){
+        if(host==null || host.length()>253 || !host.matches("[a-z0-9.-]+"))return;
+        new AlertDialog.Builder(this).setMessage("Hide "+host+" and its subdomains from FreeSurf searches?")
+            .setNegativeButton("Cancel",null).setPositiveButton("Hide",(d,i)->{
+                Set<String> list=hidden();
+                list.add(host);
+                prefs.edit().putStringSet("hidden",list).apply();
+                if(view==web && resultsUrl(view.getUrl()))
+                    view.evaluateJavascript("window.fsExclude && window.fsExclude("+org.json.JSONObject.quote(host)+")",null);
+            }).show();
+    }
     static final String[] ADS = {"doubleclick.net","googlesyndication.com","googleadservices.com",
         "googletagmanager.com","google-analytics.com","adnxs.com","taboola.com","outbrain.com",
         "criteo.com","criteo.net","amazon-adsystem.com","scorecardresearch.com","adsrvr.org",
@@ -56,7 +88,13 @@ public class MainActivity extends Activity {
         prefs=getSharedPreferences("local",MODE_PRIVATE);
         try{ sites=new JSONArray(prefs.getString("sites","[]")); }
         catch(Exception e){sites=new JSONArray();}
-        engine=prefs.getString("engine","DuckDuckGo");
+        engine=prefs.getString("searchMode","FreeSurf");
+        try(BufferedReader in=new BufferedReader(new InputStreamReader(getAssets().open("search.js"),"UTF-8"))){
+            StringBuilder script=new StringBuilder();
+            String line;
+            while((line=in.readLine())!=null)script.append(line).append('\n');
+            searchScript=script.toString();
+        }catch(IOException e){say("Search filter unavailable");}
         root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(0xff101b24);
@@ -108,11 +146,13 @@ public class MainActivity extends Activity {
         home.addView(brand,-1,dp(58));
         LinearLayout options=row(home);
         Button search=button(options,engine,()->{});
-        String[] choices={"DuckDuckGo","Google","Bing"};
+        search.setTextSize(12);
+        button(options,"Hidden",this::manageHidden).setTextSize(12);
+        String[] choices={"FreeSurf","DuckDuckGo","Google","Bing"};
         search.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Search engine")
             .setItems(choices,(d,i)->{
                 engine=choices[i]; search.setText(engine);
-                prefs.edit().putString("engine",engine).apply();
+                prefs.edit().putString("searchMode",engine).apply();
             }).show());
         button(options,"Import",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1));
@@ -138,7 +178,8 @@ public class MainActivity extends Activity {
         if(s.isEmpty())return;
         if(!s.contains("://")){
             if(s.contains(".")&&!s.contains(" "))s="https://"+s;
-            else s=(engine.equals("Google")?"https://www.google.com/search?q=":
+            else s=(engine.equals("FreeSurf")?"https://html.duckduckgo.com/html/?q=":
+                engine.equals("Google")?"https://www.google.com/search?q=":
                 engine.equals("Bing")?"https://www.bing.com/search?q=":"https://duckduckgo.com/?q=")+Uri.encode(s);
         }
         open(s);
@@ -187,6 +228,11 @@ public class MainActivity extends Activity {
                 }
                 @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
                     if(!req.isForMainFrame())return false;
+                    if("freesurf".equals(req.getUrl().getScheme())){
+                        if(req.hasGesture() && resultsUrl(v.getUrl()) && "hide".equals(req.getUrl().getHost()))
+                            exclude(v,req.getUrl().getLastPathSegment());
+                        return true;
+                    }
                     if(!valid(req.getUrl().toString()))return true;
                     if(blocking&&!req.hasGesture()&&!req.isRedirect()&&v.getUrl()!=null
                         && !Objects.equals(Uri.parse(v.getUrl()).getHost(),req.getUrl().getHost())){
@@ -199,7 +245,12 @@ public class MainActivity extends Activity {
                     if(v==web)showUrl(url);
                 }
                 @Override public void onPageFinished(WebView v,String url){
-                    if(v==web && !address.hasFocus())showUrl(v.getUrl());
+                    if(v!=web)return;
+                    if(!address.hasFocus())showUrl(v.getUrl());
+                    if(searchScript!=null && resultsUrl(url) && url.equals(v.getUrl())){
+                        v.evaluateJavascript("if(location.origin==='https://html.duckduckgo.com' && location.pathname==='/html/') {"
+                            +searchScript+"("+new JSONArray(hidden())+",false);}",null);
+                    }
                 }
             });
         }
