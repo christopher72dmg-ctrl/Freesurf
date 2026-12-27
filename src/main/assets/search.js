@@ -77,14 +77,40 @@
   }
   const q=document.querySelector('input[name=q]');
   add(page,'h2','FreeSurf  /  '+(q?q.value:'Search'));
+  const dig=add(page,'button','Deep Dig');
   const toggle=add(page,'button','Include shopping');
+  const options=add(page,'div','');
+  options.hidden=true;
+  dig.onclick=()=>{options.hidden=!options.hidden;};
+  const query=(q && q.value)||new URLSearchParams(location.search).get('q')||'';
+  const modes=[['Personal sites','"my homepage" OR "my projects" OR "my blog"'],
+    ['Forums','intitle:forum OR inurl:forums'],['Link pages','"useful links" OR "links page"'],
+    ['PDFs','filetype:pdf']];
+  if(query) modes.forEach(([label,terms])=>{
+    const link=add(options,'a',label);
+    link.className='hide';
+    link.href='https://html.duckduckgo.com/html/?q='+encodeURIComponent(query+' '+(terms.includes(' OR ')?'('+terms+')':terms));
+  });
+  const variety=add(options,'button','One per site');
+  let unique=false;
+  variety.onclick=()=>{
+    unique=!unique;
+    variety.textContent=unique?'Show all sites and links':'One per site';
+    render(0);
+  };
   const stats=add(page,'small','');
   const body=add(page,'section','');
   const nav=add(page,'footer','');
   const size=8;
   let shopping=false;
   function render(n){
-    const list=rank(rows,shopping);
+    const hosts=new Set();
+    const list=rank(rows,shopping).filter(r=>{
+      const host=hostOf(r.url);
+      if(unique && hosts.has(host))return false;
+      hosts.add(host);
+      return true;
+    });
     body.textContent='';nav.textContent='';
     stats.textContent=list.length+' shown · '+(original.length-list.length)+' filtered · via DuckDuckGo';
     if(!list.length)add(body,'p','No matching links in this batch. Try another query or the next batch.');

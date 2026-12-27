@@ -17,3 +17,9 @@ with sync_playwright() as p:
  t.evaluate("window.fsExclude('club.org')")
  assert '12 shown' in t.inner_text('body')
  print('Passed')
+ t.get_by_text('Deep Dig').click()
+ assert '80m%20bazooka%20filetype%3Apdf' in t.get_by_text('PDFs').get_attribute('href')
+ t.get_by_text('One per site').click()
+ assert t.locator('article').count()==4
+ t.get_by_text('Show all sites and links').click()
+ assert t.locator('article').count()==8

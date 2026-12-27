@@ -58,7 +58,23 @@ public class MainActivity extends Activity {
     static final String[] ADS = {"doubleclick.net","googlesyndication.com","googleadservices.com",
         "googletagmanager.com","google-analytics.com","adnxs.com","taboola.com","outbrain.com",
         "criteo.com","criteo.net","amazon-adsystem.com","scorecardresearch.com","adsrvr.org",
-        "pubmatic.com","rubiconproject.com","hotjar.com","connect.facebook.net","quantserve.com"};
+        "pubmatic.com","rubiconproject.com","hotjar.com","connect.facebook.net","quantserve.com",
+        "popads.net","popcash.net","propellerads.com","adsterra.com","adskeeper.com",
+        "mgid.com","revcontent.com","sharethrough.com","smartadserver.com","openx.net",
+        "casalemedia.com","moatads.com","adform.net","scorecardresearch.net","clarity.ms"};
+
+    int blocked;
+    void updateMeter(){
+        String digits=blocked>999?"999+":String.format(Locale.ROOT,"%03d",blocked);
+        filter.setText(blocking?"ON\n"+digits:"OFF");
+        filter.setTextColor(blocking?0xffffbe58:0xffdddddd);
+        filter.setContentDescription("Filter "+(blocking?"on":"off")+", "+blocked+" blocked this session");
+    }
+    void countBlock(WebView source){
+        filter.post(()->{
+            if(source==web){blocked++;updateMeter();}
+        });
+    }
 
     int dp(int n){ return Math.round(n*getResources().getDisplayMetrics().density); }
     LinearLayout row(LinearLayout parent){
@@ -130,11 +146,14 @@ public class MainActivity extends Activity {
         button(bar,"Clear",this::clearOverlays).setTextSize(12);
         filter=button(bar,"On",()->{
             blocking=!blocking;
-            filter.setText(blocking?"On":"Off");
+            updateMeter();
             say(blocking?"Ad filter on":"Ad filter off until Home");
             if(web!=null)web.reload();
         });
-        filter.setContentDescription("Ad and pop-up filter");
+        filter.setTextSize(12);
+        filter.setTypeface(android.graphics.Typeface.MONOSPACE);
+        filter.setOnLongClickListener(v->{say(blocked+" blocked requests, prompts and redirects since launch");return true;});
+        updateMeter();
         home=new LinearLayout(this);
         home.setOrientation(LinearLayout.VERTICAL);
         root.addView(home,-1,-1);
@@ -205,15 +224,15 @@ public class MainActivity extends Activity {
             web.setWebChromeClient(new WebChromeClient(){
                 @Override public boolean onJsAlert(WebView v,String url,String msg,JsResult result){
                     if(!blocking)return false;
-                    result.cancel(); return true;
+                    countBlock(v); result.cancel(); return true;
                 }
                 @Override public boolean onJsConfirm(WebView v,String url,String msg,JsResult result){
                     if(!blocking)return false;
-                    result.cancel(); return true;
+                    countBlock(v); result.cancel(); return true;
                 }
                 @Override public boolean onJsPrompt(WebView v,String url,String msg,String value,JsPromptResult result){
                     if(!blocking)return false;
-                    result.cancel(); return true;
+                    countBlock(v); result.cancel(); return true;
                 }
             });
             web.setWebViewClient(new WebViewClient(){
@@ -221,8 +240,10 @@ public class MainActivity extends Activity {
                     String host=req.getUrl().getHost();
                     if(blocking && host!=null && !req.isForMainFrame()){
                         host=host.toLowerCase(Locale.ROOT);
-                        for(String ad:ADS)if(host.equals(ad)||host.endsWith("."+ad))
+                        for(String ad:ADS)if(host.equals(ad)||host.endsWith("."+ad)){
+                            countBlock(v);
                             return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
+                        }
                     }
                     return null;
                 }
@@ -236,7 +257,7 @@ public class MainActivity extends Activity {
                     if(!valid(req.getUrl().toString()))return true;
                     if(blocking&&!req.hasGesture()&&!req.isRedirect()&&v.getUrl()!=null
                         && !Objects.equals(Uri.parse(v.getUrl()).getHost(),req.getUrl().getHost())){
-                        say("Automatic navigation blocked");
+                        countBlock(v);
                         return true;
                     }
                     return false;
@@ -288,7 +309,7 @@ public class MainActivity extends Activity {
             root.removeView(web);
             web.destroy(); web=null;
         }
-        blocking=true; filter.setText("On");
+        blocking=true; updateMeter();
         home.setVisibility(View.VISIBLE);
         root.requestFocus(); showUrl("");
     }
