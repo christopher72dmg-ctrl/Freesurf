@@ -1,0 +1,9 @@
+# FreeSurf
+
+A small Android WebView browser for Android 8 and up. Keep Android System WebView updated. No account or feed.
+
+Open Actions → Build APK → a successful run → FreeSurf. Unzip the artifact and install the debug APK. Separate builds may have different debug signatures. Export bookmarks before uninstalling.
+
+Type an address or search. Tap the star to save a page. Hold a tile to rename, move or delete it. Backup files are plain JSON, including any private URLs. Import merges by address. Home closes the current browsing session. Website cookies can persist.
+
+The shield filters selected advertising and tracking hosts and restricts automatic cross-site navigation. Some ads and overlays will remain. Toggle filtering for a troublesome page. New windows and third-party cookies stay blocked. Test builds are intended for ordinary public browsing.
