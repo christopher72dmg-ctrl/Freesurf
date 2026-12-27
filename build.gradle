@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' version '8.7.3' }
+repositories { google(); mavenCentral() }
+android {
+    namespace 'ca.grandlake.freesurf'
+    compileSdk 35
+    defaultConfig {
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1'
+    }
+}
