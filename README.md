@@ -6,4 +6,4 @@ Open Actions → Build APK → a successful run → FreeSurf. Unzip the artifact
 
 Type an address or search. Tap the star to save a page. Hold a tile to rename, move or delete it. Backup files are plain JSON, including any private URLs. Import merges by address. Home closes the current browsing session. Website cookies can persist.
 
-The shield filters selected advertising and tracking hosts and restricts automatic cross-site navigation. Some ads and overlays will remain. Toggle filtering for a troublesome page. New windows and third-party cookies stay blocked. Test builds are intended for ordinary public browsing.
+Clear hides common overlays on the current page. Reload to undo. With filtering on, JavaScript prompts and confirmations are dismissed, including unsaved change warnings. Turn filtering off before filling in forms. The On/Off button filters selected advertising and tracking hosts and restricts automatic cross-site navigation. Some ads and overlays will remain. Toggle filtering for a troublesome page. New windows and third-party cookies stay blocked. Test builds are intended for ordinary public browsing.

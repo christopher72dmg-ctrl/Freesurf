@@ -89,13 +89,14 @@ public class MainActivity extends Activity {
         star.setTextSize(24);
         star.setTextColor(0xffffbe58);
         star.setContentDescription("Save site");
+        button(bar,"Clear",this::clearOverlays);
         filter=button(bar,"On",()->{
             blocking=!blocking;
             filter.setText(blocking?"On":"Off");
             say(blocking?"Ad filter on":"Ad filter off until Home");
             if(web!=null)web.reload();
         });
-        filter.setContentDescription("Ad filter");
+        filter.setContentDescription("Ad and pop-up filter");
         home=new LinearLayout(this);
         home.setOrientation(LinearLayout.VERTICAL);
         root.addView(home,-1,-1);
@@ -160,7 +161,24 @@ public class MainActivity extends Activity {
             s.setBuiltInZoomControls(true);
             s.setDisplayZoomControls(false);
             CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
-            web.setWebChromeClient(new WebChromeClient());
+            web.setWebChromeClient(new WebChromeClient(){
+                @Override public boolean onJsAlert(WebView v,String url,String msg,JsResult result){
+                    if(!blocking)return false;
+                    result.cancel(); return true;
+                }
+                @Override public boolean onJsConfirm(WebView v,String url,String msg,JsResult result){
+                    if(!blocking)return false;
+                    result.cancel(); return true;
+                }
+                @Override public boolean onJsPrompt(WebView v,String url,String msg,String value,JsPromptResult result){
+                    if(!blocking)return false;
+                    result.cancel(); return true;
+                }
+                @Override public boolean onJsBeforeUnload(WebView v,String url,String msg,JsResult result){
+                    if(!blocking)return false;
+                    result.confirm(); return true;
+                }
+            });
             web.setWebViewClient(new WebViewClient(){
                 @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
                     String host=req.getUrl().getHost();
@@ -192,6 +210,23 @@ public class MainActivity extends Activity {
         web.requestFocus();
         showUrl(url);
         web.loadUrl(url);
+    }
+    // Only run after a deliberate tap. Never click consent buttons or follow links.
+    void clearOverlays(){
+        if(web==null){say("Clear hides page pop-ups");return;}
+        web.evaluateJavascript("(function(){var count=0;"
+            +"document.querySelectorAll('body *').forEach(function(el){"
+            +"var dialog=el.matches('dialog[open],[aria-modal=true],[role=dialog],[role=alertdialog]');"
+            +"if(!dialog && getComputedStyle(el).position!=='fixed')return;"
+            +"var r=el.getBoundingClientRect();"
+            +"if(!r.width||!r.height||r.bottom<=0||r.top>=innerHeight)return;"
+            +"if(!dialog && (r.width<innerWidth*.35 || r.height<innerHeight*.12))return;"
+            +"if(!dialog && el.querySelector('main,article,video'))return;"
+            +"if(el.tagName==='DIALOG' && el.open)el.close();"
+            +"el.style.setProperty('display','none','important');count++;});"
+            +"if(count)[document.body,document.documentElement].forEach(function(el){"
+            +"el.style.setProperty('overflow-y','auto','important');});return count;})()",
+            n->say("0".equals(n)?"No overlay found":"Reload to restore hidden items"));
     }
     void showUrl(String url){
         address.setText(url);
@@ -265,9 +300,8 @@ public class MainActivity extends Activity {
                     new AlertDialog.Builder(this).setView(name).setPositiveButton("Save",(d,k)->{
                         String label=name.getText().toString().trim();
                         if(!label.isEmpty()){
-                            String url=item.optString(1);
-                            item.remove(0);item.remove(0);
-                            item.put(label).put(url);persist();
+                            try { item.put(0,label); persist(); }
+                            catch(org.json.JSONException e){say("Rename failed");}
                         }
                     }).setNegativeButton("Cancel",null).show();
                 }else if(choice==3){
