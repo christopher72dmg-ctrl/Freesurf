@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
         star.setTextSize(24);
         star.setTextColor(0xffffbe58);
         star.setContentDescription("Save site");
-        button(bar,"Clear",this::clearOverlays);
+        button(bar,"Clear",this::clearOverlays).setTextSize(12);
         filter=button(bar,"On",()->{
             blocking=!blocking;
             filter.setText(blocking?"On":"Off");
@@ -174,10 +174,6 @@ public class MainActivity extends Activity {
                     if(!blocking)return false;
                     result.cancel(); return true;
                 }
-                @Override public boolean onJsBeforeUnload(WebView v,String url,String msg,JsResult result){
-                    if(!blocking)return false;
-                    result.confirm(); return true;
-                }
             });
             web.setWebViewClient(new WebViewClient(){
                 @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
@@ -218,6 +214,9 @@ public class MainActivity extends Activity {
             +"document.querySelectorAll('body *').forEach(function(el){"
             +"var dialog=el.matches('dialog[open],[aria-modal=true],[role=dialog],[role=alertdialog]');"
             +"if(!dialog && getComputedStyle(el).position!=='fixed')return;"
+            +"var verify='[src*=captcha i],[src*=challenges.cloudflare.com i],[class*=captcha i],[id*=captcha i],.cf-turnstile';"
+            +"if(el.matches(verify)||el.closest(verify)||el.querySelector(verify))return;"
+            +"if(/verify (you|that you)|are you human|not a robot|security check/i.test(el.innerText||''))return;"
             +"var r=el.getBoundingClientRect();"
             +"if(!r.width||!r.height||r.bottom<=0||r.top>=innerHeight)return;"
             +"if(!dialog && (r.width<innerWidth*.35 || r.height<innerHeight*.12))return;"
